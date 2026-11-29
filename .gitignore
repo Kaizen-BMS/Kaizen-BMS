@@ -42,6 +42,12 @@ yarn-error.log*
 # automatic pre-migration database backups (full production data — never commit)
 /backups/
 
+# user-uploaded blog videos (too large for git; lives on the server's own
+# disk, outside both git and the automatic DB backup — see migration 063)
+# and the in-progress chunk staging area for that upload.
+/public/uploads/
+/tmp-uploads/
+
 # vercel
 .vercel
 

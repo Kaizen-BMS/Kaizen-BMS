@@ -3,6 +3,7 @@ import { apiRoute, json, HttpError } from "@/lib/apiRoute";
 import { parseBody } from "@/lib/validate";
 import { prisma } from "@/lib/prismaClient";
 import { SLUG_RE, parseJsonArray, toJsonArrayOrNull } from "@/lib/blog";
+import { deleteVideo } from "@/lib/videoUpload";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,11 @@ const updateSchema = z.object({
   content: z.string().trim().min(1).optional(),
   keyPoints: z.array(z.string().trim().min(1).max(300)).max(10).optional().nullable(),
   galleryImages: z.array(z.string().max(5_000_000)).max(12).optional().nullable(),
+  videoUrl: z
+    .string()
+    .regex(/^\/uploads\/blog-videos\/[a-f0-9-]+\.(mp4|webm|mov|m4v)$/)
+    .optional()
+    .nullable(),
   status: z.enum(["DRAFT", "PUBLISHED"]).optional(),
 });
 
@@ -65,6 +71,14 @@ export const PATCH = apiRoute("blogpost:manage", async (request, { params }) => 
   if (body.content !== undefined) data.content = body.content;
   if (body.keyPoints !== undefined) data.key_points = toJsonArrayOrNull(body.keyPoints);
   if (body.galleryImages !== undefined) data.gallery_images = toJsonArrayOrNull(body.galleryImages);
+  if (body.videoUrl !== undefined) {
+    data.video_url = body.videoUrl || null;
+    // Replacing or removing the video — delete the old file from disk so
+    // uploads don't silently pile up there with nothing pointing at them.
+    if (existing.video_url && existing.video_url !== body.videoUrl) {
+      await deleteVideo(existing.video_url);
+    }
+  }
   if (body.status !== undefined) {
     data.status = body.status;
     // The FIRST time a post goes live its published_at is stamped; a later
@@ -79,7 +93,8 @@ export const PATCH = apiRoute("blogpost:manage", async (request, { params }) => 
 
 export const DELETE = apiRoute("blogpost:manage", async (request, { params }) => {
   const { id } = await params;
-  await findPost(id);
+  const existing = await findPost(id);
   await prisma.blog_posts.delete({ where: { id: BigInt(id) } });
+  if (existing.video_url) await deleteVideo(existing.video_url);
   return json({ ok: true });
 });

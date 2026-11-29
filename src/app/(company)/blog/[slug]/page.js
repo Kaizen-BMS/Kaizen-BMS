@@ -5,6 +5,7 @@ import Header from "@/components/Header";
 import Contact from "@/components/Contact";
 import Footer from "@/components/Footer";
 import BlogShare from "@/components/BlogShare";
+import BlogGallerySlideshow from "@/components/BlogGallerySlideshow";
 import { prisma } from "@/lib/prismaClient";
 import { paragraphsOf, authorDisplay, parseJsonArray } from "@/lib/blog";
 
@@ -113,6 +114,24 @@ export default async function BlogPostPage({ params }) {
               </div>
             ) : null}
 
+            {post.video_url ? (
+              <div className="mt-8">
+                {/* Native <video> + Next's static file serving (which
+                    honors HTTP Range requests) — the browser streams and
+                    seeks the file in pieces on its own, no custom chunk
+                    handling needed on the playback side. */}
+                <video
+                  src={post.video_url}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="aspect-video w-full rounded-xl bg-black"
+                >
+                  Your browser does not support video playback.
+                </video>
+              </div>
+            ) : null}
+
             <div className="font-body mt-10 space-y-6 border-t border-(--kbms-line) pt-10 text-base leading-relaxed text-(--kbms-ink)">
               {paragraphsOf(post.content).map((para, i) => (
                 <p key={i}>{para}</p>
@@ -121,20 +140,10 @@ export default async function BlogPostPage({ params }) {
 
             {Array.isArray(post.gallery_images) && post.gallery_images.length > 0 ? (
               <div className="mt-10 border-t border-(--kbms-line) pt-8">
-                <p className="font-display text-sm font-medium uppercase tracking-[0.1em] text-(--kbms-ink-soft)">
+                <p className="font-display mb-4 text-sm font-medium uppercase tracking-[0.1em] text-(--kbms-ink-soft)">
                   Gallery
                 </p>
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {post.gallery_images.map((src, i) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      key={i}
-                      src={src}
-                      alt=""
-                      className="h-28 w-full rounded-lg object-cover sm:h-32"
-                    />
-                  ))}
-                </div>
+                <BlogGallerySlideshow images={post.gallery_images} />
               </div>
             ) : null}
 

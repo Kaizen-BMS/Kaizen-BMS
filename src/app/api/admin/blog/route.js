@@ -55,6 +55,13 @@ const createSchema = z.object({
   // so a post can't balloon the page.
   keyPoints: z.array(z.string().trim().min(1).max(300)).max(10).optional(),
   galleryImages: z.array(z.string().max(5_000_000)).max(12).optional(),
+  // Only ever a path this server itself produced (video-upload/finish) —
+  // never an arbitrary URL the caller invents.
+  videoUrl: z
+    .string()
+    .regex(/^\/uploads\/blog-videos\/[a-f0-9-]+\.(mp4|webm|mov|m4v)$/)
+    .optional()
+    .nullable(),
   status: z.enum(["DRAFT", "PUBLISHED"]).optional().default("DRAFT"),
 });
 
@@ -79,6 +86,7 @@ export const POST = apiRoute("blogpost:manage", async (request, { session }) => 
       content: body.content,
       key_points: toJsonArrayOrNull(body.keyPoints),
       gallery_images: toJsonArrayOrNull(body.galleryImages),
+      video_url: body.videoUrl || null,
       status: body.status,
       author_user_id: session.userId,
       published_at: body.status === "PUBLISHED" ? new Date() : null,

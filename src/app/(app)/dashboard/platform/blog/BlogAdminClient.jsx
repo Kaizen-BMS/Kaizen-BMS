@@ -16,8 +16,15 @@ const EMPTY_FORM = {
   content: "",
   keyPointsText: "",
   galleryImages: [],
+  videoUrl: "",
   status: "DRAFT",
 };
+
+// Must match src/lib/videoUpload.js's own limits — checked client-side
+// first so a user doesn't wait through a slow upload only to have the
+// server reject it at the very end.
+const MAX_VIDEO_BYTES = 300 * 1024 * 1024;
+const VIDEO_CHUNK_BYTES = 4 * 1024 * 1024;
 
 const AUTHOR_ROLE_LABEL = { SUPER_ADMIN: "Kaizen BMS Admin", CONTENT_EDITOR: "Content Editor" };
 
@@ -77,6 +84,9 @@ function PostsTab() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [videoUploading, setVideoUploading] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoError, setVideoError] = useState("");
 
   async function load() {
     try {
@@ -110,10 +120,48 @@ function PostsTab() {
       content: post.content,
       keyPointsText: Array.isArray(post.key_points) ? post.key_points.join("\n") : "",
       galleryImages: Array.isArray(post.gallery_images) ? post.gallery_images : [],
+      videoUrl: post.video_url || "",
       status: post.status,
     });
     setEditing(true);
     setErr("");
+  }
+
+  // Uploads in small chunks (not one giant request) so a slow connection
+  // doesn't time out and the browser never has to hold the whole file in
+  // memory twice over — see src/lib/videoUpload.js for the server side.
+  async function uploadVideo(file) {
+    setVideoError("");
+    if (file.size > MAX_VIDEO_BYTES) {
+      setVideoError(`Video is too large (max ${Math.round(MAX_VIDEO_BYTES / (1024 * 1024))}MB).`);
+      return;
+    }
+    setVideoUploading(true);
+    setVideoProgress(0);
+    try {
+      const uploadId = crypto.randomUUID();
+      const totalChunks = Math.ceil(file.size / VIDEO_CHUNK_BYTES);
+      for (let i = 0; i < totalChunks; i++) {
+        const chunk = file.slice(i * VIDEO_CHUNK_BYTES, (i + 1) * VIDEO_CHUNK_BYTES);
+        const fd = new FormData();
+        fd.append("uploadId", uploadId);
+        fd.append("index", String(i));
+        fd.append("chunk", chunk);
+        const res = await fetch("/api/admin/blog/video-upload/chunk", { method: "POST", body: fd });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Chunk upload failed.");
+        setVideoProgress(Math.round(((i + 1) / totalChunks) * 100));
+      }
+      const { url } = await apiSend("/api/admin/blog/video-upload/finish", "POST", {
+        uploadId,
+        filename: file.name,
+        totalChunks,
+      });
+      setForm((s) => ({ ...s, videoUrl: url }));
+    } catch (e) {
+      setVideoError(e.message || "Video upload failed.");
+    } finally {
+      setVideoUploading(false);
+    }
   }
 
   async function save(e, publishNow) {
@@ -134,6 +182,7 @@ function PostsTab() {
         content: form.content,
         keyPoints: parseLines(form.keyPointsText),
         galleryImages: form.galleryImages,
+        videoUrl: form.videoUrl || null,
         status: publishNow ? "PUBLISHED" : form.status,
       };
       if (form.id) {
@@ -334,6 +383,47 @@ function PostsTab() {
                 </label>
               )}
             </div>
+          </div>
+
+          <div className="space-y-1.5 text-sm">
+            <span className="font-medium">Video (optional)</span>
+            <p className="text-xs text-slate-500">
+              Uploaded in small pieces so it doesn&apos;t time out or lag — shown as a normal playable video on the post.
+            </p>
+            {videoError && <p className="text-xs text-red-600">{videoError}</p>}
+            {form.videoUrl ? (
+              <div className="flex items-start gap-3">
+                <video src={form.videoUrl} controls className="h-32 w-56 rounded border border-slate-200 bg-black object-contain" />
+                <button
+                  type="button"
+                  onClick={() => setForm((s) => ({ ...s, videoUrl: "" }))}
+                  className="text-xs text-red-600 underline"
+                >
+                  Remove
+                </button>
+              </div>
+            ) : videoUploading ? (
+              <div className="flex items-center gap-3 text-xs text-slate-500">
+                <div className="h-2 w-40 overflow-hidden rounded-full bg-slate-200">
+                  <div className="h-full bg-[var(--hms-btn-bg)] transition-all" style={{ width: `${videoProgress}%` }} />
+                </div>
+                Uploading… {videoProgress}%
+              </div>
+            ) : (
+              <label className="inline-block cursor-pointer rounded-md border border-slate-300 px-3 py-1.5 text-xs hover:bg-slate-50">
+                Browse…
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime,.mov,.m4v"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) uploadVideo(file);
+                  }}
+                />
+              </label>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">

@@ -2045,6 +2045,7 @@ model blog_posts {
   content        String            @db.LongText
   key_points     String?           @db.LongText
   gallery_images String?           @db.LongText
+  video_url      String?           @db.VarChar(500)
   status         blog_posts_status @default(DRAFT)
   author_user_id BigInt?           @db.UnsignedBigInt
   published_at   DateTime?         @db.DateTime(0)
