@@ -2,7 +2,7 @@ import { z } from "zod";
 import { apiRoute, json, HttpError } from "@/lib/apiRoute";
 import { parseBody } from "@/lib/validate";
 import { prisma } from "@/lib/prismaClient";
-import { SLUG_RE, parseJsonArray, toJsonArrayOrNull } from "@/lib/blog";
+import { SLUG_RE, parseJsonArray, toJsonArrayOrNull, sanitizeContentHtml, isContentEmpty } from "@/lib/blog";
 import { deleteVideo } from "@/lib/videoUpload";
 
 export const dynamic = "force-dynamic";
@@ -68,7 +68,11 @@ export const PATCH = apiRoute("blogpost:manage", async (request, { params }) => 
   if (body.excerpt !== undefined) data.excerpt = body.excerpt;
   if (body.category !== undefined) data.category = body.category;
   if (body.coverImage !== undefined) data.cover_image = body.coverImage || null;
-  if (body.content !== undefined) data.content = body.content;
+  if (body.content !== undefined) {
+    const content = sanitizeContentHtml(body.content);
+    if (isContentEmpty(content)) throw new HttpError(400, "content_required");
+    data.content = content;
+  }
   if (body.keyPoints !== undefined) data.key_points = toJsonArrayOrNull(body.keyPoints);
   if (body.galleryImages !== undefined) data.gallery_images = toJsonArrayOrNull(body.galleryImages);
   if (body.videoUrl !== undefined) {

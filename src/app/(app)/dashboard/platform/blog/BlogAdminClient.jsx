@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { apiGet, apiSend } from "@/components/hms/api";
 import { compressImageToDataUrl } from "@/components/hms/imageCompress";
-import { slugify, parseLines } from "@/lib/blog";
+import RichTextEditor from "@/components/hms/RichTextEditor";
+import { slugify, parseLines, isRichHtml, plainTextToHtml, isContentEmpty } from "@/lib/blog";
 
 const EMPTY_FORM = {
   id: null,
@@ -117,7 +118,12 @@ function PostsTab() {
       excerpt: post.excerpt,
       category: post.category,
       coverImage: post.cover_image || "",
-      content: post.content,
+      // Older posts were saved as plain blank-line-separated text, before
+      // this screen had a rich text editor — wrap them into real <p> HTML
+      // on open so they load into the editor as proper paragraphs instead
+      // of one run-on block; posts already saved from the rich editor pass
+      // through unchanged.
+      content: isRichHtml(post.content) ? post.content : plainTextToHtml(post.content),
       keyPointsText: Array.isArray(post.key_points) ? post.key_points.join("\n") : "",
       galleryImages: Array.isArray(post.gallery_images) ? post.gallery_images : [],
       videoUrl: post.video_url || "",
@@ -166,7 +172,7 @@ function PostsTab() {
 
   async function save(e, publishNow) {
     e.preventDefault();
-    if (!form.title.trim() || !form.excerpt.trim() || !form.category.trim() || !form.content.trim()) {
+    if (!form.title.trim() || !form.excerpt.trim() || !form.category.trim() || isContentEmpty(form.content)) {
       setErr("Title, excerpt, category and content are all required.");
       return;
     }
@@ -322,17 +328,14 @@ function PostsTab() {
             </div>
           </div>
 
-          <label className="block space-y-1 text-sm">
+          <div className="space-y-1 text-sm">
             <span className="font-medium">Content</span>
-            <p className="text-xs text-slate-500">Leave a blank line between paragraphs — each becomes its own paragraph on the page.</p>
-            <textarea
-              required
-              rows={12}
-              value={form.content}
-              onChange={(e) => setForm((s) => ({ ...s, content: e.target.value }))}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 font-mono text-xs leading-relaxed"
-            />
-          </label>
+            <p className="text-xs text-slate-500">
+              Use the toolbar below to format text — bold, underline, highlight, headings, lists and links all show
+              exactly like this on the published post.
+            </p>
+            <RichTextEditor value={form.content} onChange={(html) => setForm((s) => ({ ...s, content: html }))} />
+          </div>
 
           <label className="block space-y-1 text-sm">
             <span className="font-medium">Key Takeaways (optional)</span>

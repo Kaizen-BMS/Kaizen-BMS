@@ -2,7 +2,7 @@ import { z } from "zod";
 import { apiRoute, json, HttpError } from "@/lib/apiRoute";
 import { parseBody } from "@/lib/validate";
 import { prisma } from "@/lib/prismaClient";
-import { slugify, SLUG_RE, parseJsonArray, toJsonArrayOrNull } from "@/lib/blog";
+import { slugify, SLUG_RE, parseJsonArray, toJsonArrayOrNull, sanitizeContentHtml, isContentEmpty } from "@/lib/blog";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +73,13 @@ export const POST = apiRoute("blogpost:manage", async (request, { session }) => 
   const slug = body.slug || slugify(body.title);
   if (!slug) throw new HttpError(400, "slug_required");
 
+  // The rich text editor always sends at least "<p></p>" — min(1) in the
+  // zod schema above can't catch that, so emptiness is checked on the
+  // stripped text instead, same helper the public render path and the
+  // admin form's own client-side check both use.
+  const content = sanitizeContentHtml(body.content);
+  if (isContentEmpty(content)) throw new HttpError(400, "content_required");
+
   const existing = await prisma.blog_posts.findUnique({ where: { slug }, select: { id: true } });
   if (existing) throw new HttpError(409, "slug_taken");
 
@@ -83,7 +90,7 @@ export const POST = apiRoute("blogpost:manage", async (request, { session }) => 
       excerpt: body.excerpt,
       category: body.category,
       cover_image: body.coverImage || null,
-      content: body.content,
+      content,
       key_points: toJsonArrayOrNull(body.keyPoints),
       gallery_images: toJsonArrayOrNull(body.galleryImages),
       video_url: body.videoUrl || null,

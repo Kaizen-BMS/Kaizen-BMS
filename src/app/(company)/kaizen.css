@@ -147,3 +147,71 @@
   border: 1px solid rgba(250, 250, 247, 0.28);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
 }
+
+/* Rendered output of the blog's rich text editor — bold/underline/
+   highlight/headings/lists/quote/links, styled with the site's own
+   editorial tokens (theme-aware for free, same var(--kbms-*) tokens every
+   other section already uses) rather than the browser's hardcoded
+   defaults (a plain yellow <mark>, blue <a>). */
+.blog-rich-content p {
+  margin-top: 1.5rem;
+}
+.blog-rich-content p:first-child {
+  margin-top: 0;
+}
+.blog-rich-content h2,
+.blog-rich-content h3,
+.blog-rich-content h4 {
+  font-family: var(--font-kbms-serif), "Playfair Display", Georgia, serif;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--kbms-ink);
+  margin-top: 2.25rem;
+  margin-bottom: 0.5rem;
+}
+.blog-rich-content h2 {
+  font-size: clamp(20px, 2.4vw, 26px);
+}
+.blog-rich-content h3 {
+  font-size: clamp(18px, 2vw, 22px);
+}
+.blog-rich-content h4 {
+  font-size: 17px;
+}
+.blog-rich-content ul,
+.blog-rich-content ol {
+  margin-top: 1.5rem;
+  padding-left: 1.4rem;
+}
+.blog-rich-content ul {
+  list-style: disc;
+}
+.blog-rich-content ol {
+  list-style: decimal;
+}
+.blog-rich-content li + li {
+  margin-top: 0.4rem;
+}
+.blog-rich-content blockquote {
+  margin-top: 1.5rem;
+  padding-left: 1rem;
+  border-left: 2px solid var(--kbms-accent);
+  color: var(--kbms-ink-soft);
+  font-style: italic;
+}
+.blog-rich-content a {
+  color: var(--kbms-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.blog-rich-content mark {
+  background: color-mix(in srgb, var(--kbms-accent) 28%, transparent);
+  color: var(--kbms-ink);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+.blog-rich-content hr {
+  margin: 2.5rem 0;
+  border: none;
+  border-top: 1px solid var(--kbms-line);
+}

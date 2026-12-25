@@ -2069,13 +2069,6 @@ enum print_branding_scope {
   DOCTOR
 }
 
-enum tenants_type {
-  HOSPITAL
-  DOCTOR_SOLO
-  PHARMACY_SOLO
-  LAB_SOLO
-}
-
 enum visits_entry_type {
   OPD
   EMERGENCY
@@ -2449,6 +2442,18 @@ enum staff_profiles_duty_type {
   SHIFT
 }
 
+enum blog_posts_status {
+  DRAFT
+  PUBLISHED
+}
+
+enum tenants_type {
+  HOSPITAL
+  DOCTOR_SOLO
+  PHARMACY_SOLO
+  LAB_SOLO
+}
+
 enum users_role {
   SUPER_ADMIN
   HOSPITAL_ADMIN
@@ -2463,9 +2468,4 @@ enum users_role {
   OWNER_LAB_TECH
   RADIOLOGY_STAFF
   CONTENT_EDITOR
-}
-
-enum blog_posts_status {
-  DRAFT
-  PUBLISHED
 }

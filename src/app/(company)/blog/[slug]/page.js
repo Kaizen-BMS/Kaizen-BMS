@@ -7,7 +7,7 @@ import Footer from "@/components/Footer";
 import BlogShare from "@/components/BlogShare";
 import BlogGallerySlideshow from "@/components/BlogGallerySlideshow";
 import { prisma } from "@/lib/prismaClient";
-import { paragraphsOf, authorDisplay, parseJsonArray } from "@/lib/blog";
+import { paragraphsOf, authorDisplay, parseJsonArray, isRichHtml, sanitizeContentHtml, stripHtmlTags } from "@/lib/blog";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ function formatDate(d) {
 }
 
 function readingTime(content) {
-  const words = String(content || "").trim().split(/\s+/).filter(Boolean).length;
+  const words = stripHtmlTags(content).trim().split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.round(words / 200));
 }
 
@@ -132,11 +132,25 @@ export default async function BlogPostPage({ params }) {
               </div>
             ) : null}
 
-            <div className="font-body mt-10 space-y-6 border-t border-(--kbms-line) pt-10 text-base leading-relaxed text-(--kbms-ink)">
-              {paragraphsOf(post.content).map((para, i) => (
-                <p key={i}>{para}</p>
-              ))}
-            </div>
+            {isRichHtml(post.content) ? (
+              // Written with the rich text editor (bold/underline/highlight/
+              // headings/lists/links) — sanitized again here, server-side,
+              // right before render, same belt-and-suspenders discipline as
+              // every other trust boundary in this codebase, even though
+              // it's also sanitized on save.
+              <div
+                className="blog-rich-content font-body mt-10 border-t border-(--kbms-line) pt-10 text-base leading-relaxed text-(--kbms-ink)"
+                dangerouslySetInnerHTML={{ __html: sanitizeContentHtml(post.content) }}
+              />
+            ) : (
+              // A post saved before this editor existed — plain blank-line-
+              // separated text, rendered exactly as it always was.
+              <div className="font-body mt-10 space-y-6 border-t border-(--kbms-line) pt-10 text-base leading-relaxed text-(--kbms-ink)">
+                {paragraphsOf(post.content).map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
+              </div>
+            )}
 
             {Array.isArray(post.gallery_images) && post.gallery_images.length > 0 ? (
               <div className="mt-10 border-t border-(--kbms-line) pt-8">

@@ -4,6 +4,8 @@
 // and the admin API routes alike, so slug rules, paragraph rendering and
 // author display never drift apart between the two.
 
+const DOMPurify = require("isomorphic-dompurify");
+
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function slugify(title) {
@@ -21,6 +23,56 @@ function paragraphsOf(content) {
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean);
+}
+
+// blog_posts.content moved from plain blank-line-separated text to real
+// HTML (the new Word-like rich text editor's output — bold, highlight,
+// headings, lists). Posts written before this change stay stored as plain
+// text; `isRichHtml` tells the two apart so the public page can keep
+// rendering old posts exactly as before (via paragraphsOf) while new/
+// re-edited posts render as real HTML — no migration script touches
+// existing post content.
+const RICH_HTML_RE = /<(p|ul|ol|h[1-6]|blockquote)[ >]/i;
+function isRichHtml(content) {
+  return RICH_HTML_RE.test(String(content || ""));
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+/** Wraps legacy blank-line-separated plain text into real <p> HTML — used to pre-fill the rich text editor when opening an old post for edit. */
+function plainTextToHtml(text) {
+  return paragraphsOf(text)
+    .map((p) => `<p>${escapeHtml(p)}</p>`)
+    .join("");
+}
+
+// The one allowlist both the admin save routes and the public render path
+// sanitize against — belt-and-suspenders on both ends, same "never trust
+// bare" discipline as checkContractAccess()/resolvePatientIdFilter()
+// elsewhere in this codebase, even though CONTENT_EDITOR/SUPER_ADMIN are
+// trusted roles. Deliberately no <img> — inline images in the body aren't
+// part of this editor (cover image + gallery already cover that), so a
+// stray one is stripped rather than rendered.
+const ALLOWED_TAGS = ["p", "br", "strong", "b", "em", "i", "u", "s", "strike", "mark", "span", "h2", "h3", "h4", "ul", "ol", "li", "blockquote", "a", "hr"];
+const ALLOWED_ATTR = ["href", "target", "rel", "class"];
+
+function sanitizeContentHtml(html) {
+  return DOMPurify.sanitize(String(html || ""), { ALLOWED_TAGS, ALLOWED_ATTR });
+}
+
+/** Plain-text word count, HTML tags stripped — used for reading-time estimates regardless of whether content is rich HTML or legacy plain text. */
+function stripHtmlTags(html) {
+  return String(html || "").replace(/<[^>]*>/g, " ");
+}
+
+/** Is the rich text editor's value effectively empty (no real text, e.g. "<p></p>")? */
+function isContentEmpty(html) {
+  return stripHtmlTags(html).replace(/&nbsp;/gi, " ").trim().length === 0;
 }
 
 /**
@@ -74,4 +126,17 @@ function authorDisplay(author) {
   };
 }
 
-module.exports = { SLUG_RE, slugify, paragraphsOf, parseLines, parseJsonArray, toJsonArrayOrNull, authorDisplay };
+module.exports = {
+  SLUG_RE,
+  slugify,
+  paragraphsOf,
+  parseLines,
+  parseJsonArray,
+  toJsonArrayOrNull,
+  authorDisplay,
+  isRichHtml,
+  plainTextToHtml,
+  sanitizeContentHtml,
+  stripHtmlTags,
+  isContentEmpty,
+};
