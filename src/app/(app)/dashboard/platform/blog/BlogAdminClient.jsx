@@ -331,8 +331,9 @@ function PostsTab() {
           <div className="space-y-1 text-sm">
             <span className="font-medium">Content</span>
             <p className="text-xs text-slate-500">
-              Use the toolbar below to format text — bold, underline, highlight, headings, lists and links all show
-              exactly like this on the published post.
+              Use the toolbar below to format text — bold, underline, highlight, headings, lists, links, alignment
+              and line spacing all show exactly like this on the published post. Use the Preview tab to see exactly
+              how it will look before you publish.
             </p>
             <RichTextEditor value={form.content} onChange={(html) => setForm((s) => ({ ...s, content: html }))} />
           </div>

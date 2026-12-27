@@ -59,7 +59,35 @@ function plainTextToHtml(text) {
 // part of this editor (cover image + gallery already cover that), so a
 // stray one is stripped rather than rendered.
 const ALLOWED_TAGS = ["p", "br", "strong", "b", "em", "i", "u", "s", "strike", "mark", "span", "h2", "h3", "h4", "ul", "ol", "li", "blockquote", "a", "hr"];
-const ALLOWED_ATTR = ["href", "target", "rel", "class"];
+const ALLOWED_ATTR = ["href", "target", "rel", "class", "style"];
+
+// The rich text editor's alignment (@tiptap/extension-text-align) and line
+// spacing (the custom LineHeight extension) controls both render as a
+// plain inline `style` attribute — the one place this sanitizer can't just
+// allow-or-strip a whole attribute, since an unrestricted `style` is a real
+// CSS-injection surface (e.g. `position: fixed` overlay tricks). This hook
+// runs once (module load, not per-call — DOMPurify hooks are global on the
+// shared instance) and rebuilds `style` from only the two declarations the
+// editor ever actually produces, dropping everything else.
+let hookInstalled = false;
+function installStyleHook() {
+  if (hookInstalled) return;
+  hookInstalled = true;
+  DOMPurify.addHook("uponSanitizeAttribute", (node, data) => {
+    if (data.attrName !== "style") return;
+    const safe = [];
+    for (const decl of String(data.attrValue || "").split(";")) {
+      const [propRaw, valRaw] = decl.split(":");
+      if (!propRaw || !valRaw) continue;
+      const prop = propRaw.trim().toLowerCase();
+      const val = valRaw.trim().toLowerCase();
+      if (prop === "text-align" && /^(left|right|center|justify)$/.test(val)) safe.push(`text-align: ${val}`);
+      if (prop === "line-height" && /^[0-9](\.[0-9]+)?$/.test(val)) safe.push(`line-height: ${val}`);
+    }
+    data.attrValue = safe.join("; ");
+  });
+}
+installStyleHook();
 
 function sanitizeContentHtml(html) {
   return DOMPurify.sanitize(String(html || ""), { ALLOWED_TAGS, ALLOWED_ATTR });

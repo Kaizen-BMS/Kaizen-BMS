@@ -305,3 +305,66 @@ select:disabled {
     display: table-header-group;
   }
 }
+
+/* The blog admin's rich text editor "Preview" tab — the sanitized HTML it
+   renders is the exact same markup the public blog page stores and shows,
+   so this only needs to style it, not re-sanitize it. Alignment and line
+   spacing come through as inline styles from the editor itself (see
+   RichTextEditor.jsx / tiptapLineHeight.js) and need no rule here. */
+.rte-preview p {
+  margin-top: 1rem;
+}
+.rte-preview p:first-child {
+  margin-top: 0;
+}
+.rte-preview h2,
+.rte-preview h3,
+.rte-preview h4 {
+  font-weight: 600;
+  color: var(--hms-ink);
+  margin-top: 1.5rem;
+  margin-bottom: 0.4rem;
+}
+.rte-preview h2 {
+  font-size: 1.1rem;
+}
+.rte-preview h3 {
+  font-size: 1rem;
+}
+.rte-preview ul,
+.rte-preview ol {
+  margin-top: 1rem;
+  padding-left: 1.25rem;
+}
+.rte-preview ul {
+  list-style: disc;
+}
+.rte-preview ol {
+  list-style: decimal;
+}
+.rte-preview li + li {
+  margin-top: 0.3rem;
+}
+.rte-preview blockquote {
+  margin-top: 1rem;
+  padding-left: 0.85rem;
+  border-left: 2px solid var(--hms-border-strong);
+  color: var(--hms-ink-soft);
+  font-style: italic;
+}
+.rte-preview a {
+  color: var(--hms-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.rte-preview mark {
+  background: #fde047;
+  color: #1a1a1a;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+.rte-preview hr {
+  margin: 1.75rem 0;
+  border: none;
+  border-top: 1px solid var(--hms-border);
+}
