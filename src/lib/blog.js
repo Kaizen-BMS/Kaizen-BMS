@@ -58,17 +58,44 @@ function plainTextToHtml(text) {
 // trusted roles. Deliberately no <img> — inline images in the body aren't
 // part of this editor (cover image + gallery already cover that), so a
 // stray one is stripped rather than rendered.
-const ALLOWED_TAGS = ["p", "br", "strong", "b", "em", "i", "u", "s", "strike", "mark", "span", "h2", "h3", "h4", "ul", "ol", "li", "blockquote", "a", "hr"];
-const ALLOWED_ATTR = ["href", "target", "rel", "class", "style"];
+const ALLOWED_TAGS = ["p", "br", "strong", "b", "em", "i", "u", "s", "strike", "mark", "span", "h2", "h3", "h4", "ul", "ol", "li", "blockquote", "a", "hr", "sup", "sub"];
+const ALLOWED_ATTR = ["href", "target", "rel", "class", "style", "data-color"];
 
-// The rich text editor's alignment (@tiptap/extension-text-align) and line
-// spacing (the custom LineHeight extension) controls both render as a
-// plain inline `style` attribute — the one place this sanitizer can't just
-// allow-or-strip a whole attribute, since an unrestricted `style` is a real
-// CSS-injection surface (e.g. `position: fixed` overlay tricks). This hook
-// runs once (module load, not per-call — DOMPurify hooks are global on the
-// shared instance) and rebuilds `style` from only the two declarations the
-// editor ever actually produces, dropping everything else.
+// Font family is the one style value that's a free-form string rather than
+// a small fixed vocabulary (unlike "left"/"center"/... for alignment) — so
+// instead of a regex, the sanitizer hook below only ever lets through one
+// of these exact, known-safe stacks. Exported so the editor's own font
+// dropdown offers precisely the set the hook will actually preserve —
+// one list, not two that could drift (same reasoning as bookAppointment()/
+// resolveTokenNumber() elsewhere in this codebase).
+const FONT_FAMILIES = [
+  { label: "Default", value: "" },
+  { label: "Serif", value: "Georgia, 'Times New Roman', serif" },
+  { label: "Sans-serif", value: "Arial, Helvetica, sans-serif" },
+  { label: "Monospace", value: "'Courier New', Courier, monospace" },
+  { label: "Times New Roman", value: "'Times New Roman', Times, serif" },
+  { label: "Verdana", value: "Verdana, Geneva, sans-serif" },
+  { label: "Trebuchet MS", value: "'Trebuchet MS', Helvetica, sans-serif" },
+];
+const FONT_FAMILY_LOOKUP = new Map(FONT_FAMILIES.filter((f) => f.value).map((f) => [f.value.toLowerCase(), f.value]));
+
+// Curated swatches (not a freeform color picker's worth of hex values) for
+// text color and highlight color — small, known palettes, same "fixed list
+// the sanitizer can trust" shape as FONT_FAMILIES above. The hook itself
+// still accepts any valid hex, not just these, since a custom <input
+// type="color"> swatch is also offered and always emits a safe #rrggbb.
+const TEXT_COLORS = ["#111827", "#dc2626", "#ea580c", "#ca8a04", "#16a34a", "#2563eb", "#7c3aed", "#db2777"];
+const HIGHLIGHT_COLORS = ["#fef08a", "#bbf7d0", "#bfdbfe", "#fbcfe8", "#fed7aa", "#e9d5ff"];
+
+// The rich text editor's alignment, line spacing, indent, font family/size
+// and text/highlight color controls all render as a plain inline `style`
+// attribute — the one place this sanitizer can't just allow-or-strip a
+// whole attribute, since an unrestricted `style` is a real CSS-injection
+// surface (e.g. `position: fixed` overlay tricks, `expression(...)`). This
+// hook runs once (module load, not per-call — DOMPurify hooks are global on
+// the shared instance) and rebuilds `style` declaration-by-declaration,
+// keeping only values that match each property's own known-safe shape and
+// dropping everything else, including unrecognized properties entirely.
 let hookInstalled = false;
 function installStyleHook() {
   if (hookInstalled) return;
@@ -77,12 +104,30 @@ function installStyleHook() {
     if (data.attrName !== "style") return;
     const safe = [];
     for (const decl of String(data.attrValue || "").split(";")) {
-      const [propRaw, valRaw] = decl.split(":");
-      if (!propRaw || !valRaw) continue;
-      const prop = propRaw.trim().toLowerCase();
-      const val = valRaw.trim().toLowerCase();
-      if (prop === "text-align" && /^(left|right|center|justify)$/.test(val)) safe.push(`text-align: ${val}`);
-      if (prop === "line-height" && /^[0-9](\.[0-9]+)?$/.test(val)) safe.push(`line-height: ${val}`);
+      const sepIdx = decl.indexOf(":");
+      if (sepIdx === -1) continue;
+      const prop = decl.slice(0, sepIdx).trim().toLowerCase();
+      const val = decl.slice(sepIdx + 1).trim().toLowerCase();
+      if (!prop || !val) continue;
+      if (prop === "text-align" && /^(left|right|center|justify)$/.test(val)) {
+        safe.push(`text-align: ${val}`);
+      } else if (prop === "line-height" && /^[0-9](\.[0-9]+)?$/.test(val)) {
+        safe.push(`line-height: ${val}`);
+      } else if (prop === "margin-left") {
+        const m = /^([0-9]{1,3})px$/.exec(val);
+        if (m && Number(m[1]) <= 200) safe.push(`margin-left: ${m[1]}px`);
+      } else if (prop === "font-size") {
+        const m = /^([0-9]{1,3})px$/.exec(val);
+        if (m && Number(m[1]) >= 8 && Number(m[1]) <= 96) safe.push(`font-size: ${m[1]}px`);
+      } else if (prop === "font-family") {
+        const canonical = FONT_FAMILY_LOOKUP.get(val);
+        if (canonical) safe.push(`font-family: ${canonical}`);
+      } else if (prop === "color") {
+        if (val === "inherit") safe.push("color: inherit");
+        else if (/^#[0-9a-f]{3,8}$/.test(val)) safe.push(`color: ${val}`);
+      } else if (prop === "background-color" && /^#[0-9a-f]{3,8}$/.test(val)) {
+        safe.push(`background-color: ${val}`);
+      }
     }
     data.attrValue = safe.join("; ");
   });
@@ -167,4 +212,7 @@ module.exports = {
   sanitizeContentHtml,
   stripHtmlTags,
   isContentEmpty,
+  FONT_FAMILIES,
+  TEXT_COLORS,
+  HIGHLIGHT_COLORS,
 };

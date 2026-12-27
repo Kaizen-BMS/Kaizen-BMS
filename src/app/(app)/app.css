@@ -331,6 +331,9 @@ select:disabled {
 .rte-preview h3 {
   font-size: 1rem;
 }
+.rte-preview h4 {
+  font-size: 0.875rem;
+}
 .rte-preview ul,
 .rte-preview ol {
   margin-top: 1rem;
